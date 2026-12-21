@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <meta name="description" content="Make and scan QR codes for links, WiFi and contacts. Runs offline in your browser.">
+  <title>QR Toolkit</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>QR Toolkit</h1>
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="make">Make</button>
+      <button class="tab" data-tab="scan">Scan</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="make" class="panel">
+      <div class="col">
+        <label>Type
+          <select id="type">
+            <option value="url">Link</option>
+            <option value="text">Text</option>
+            <option value="wifi">WiFi</option>
+            <option value="vcard">Contact (vCard)</option>
+            <option value="email">Email</option>
+            <option value="sms">SMS</option>
+            <option value="phone">Phone call</option>
+          </select>
+        </label>
+
+        <form id="fields" autocomplete="off">
+          <div data-for="url"><label>Link <input name="url" placeholder="https://example.com"></label></div>
+          <div data-for="text"><label>Text <textarea name="text" rows="4"></textarea></label></div>
+          <div data-for="wifi">
+            <label>Network name (SSID) <input name="ssid"></label>
+            <label>Password <input name="password"></label>
+            <label>Security
+              <select name="auth"><option value="WPA">WPA / WPA2 / WPA3</option><option value="WEP">WEP</option><option value="nopass">None</option></select>
+            </label>
+            <label class="check"><input type="checkbox" name="hidden"> Hidden network</label>
+          </div>
+          <div data-for="vcard">
+            <div class="two"><label>First name <input name="first"></label><label>Last name <input name="last"></label></div>
+            <label>Phone <input name="phone" type="tel"></label>
+            <label>Email <input name="email" type="email"></label>
+            <div class="two"><label>Company <input name="org"></label><label>Job title <input name="title"></label></div>
+            <label>Website <input name="website"></label>
+            <label>Address <input name="address"></label>
+          </div>
+          <div data-for="email">
+            <label>To <input name="to" type="email"></label>
+            <label>Subject <input name="subject"></label>
+            <label>Message <textarea name="body" rows="3"></textarea></label>
+          </div>
+          <div data-for="sms">
+            <label>Phone number <input name="phone" type="tel"></label>
+            <label>Message <textarea name="message" rows="3"></textarea></label>
+          </div>
+          <div data-for="phone"><label>Phone number <input name="phone" type="tel"></label></div>
+        </form>
+
+        <details>
+          <summary>Style</summary>
+          <div class="two">
+            <label>Dark color <input type="color" id="fg" value="#111827"></label>
+            <label>Light color <input type="color" id="bg" value="#ffffff"></label>
+          </div>
+          <label>Error correction
+            <select id="ec">
+              <option value="L">Low (7%)</option><option value="M" selected>Medium (15%)</option>
+              <option value="Q">Quartile (25%)</option><option value="H">High (30%)</option>
+            </select>
+          </label>
+          <label>Size <input type="range" id="size" min="160" max="1024" step="16" value="512"> <span id="size-out">512 px</span></label>
+          <label>Logo in the middle <input type="file" id="logo" accept="image/*"></label>
+          <button type="button" id="logo-clear" class="link" hidden>Remove logo</button>
+        </details>
+      </div>
+
+      <div class="col preview">
+        <canvas id="canvas" width="512" height="512" aria-label="QR code preview"></canvas>
+        <p id="info" class="muted"></p>
+        <p id="contrast-warn" class="warn" hidden>Low contrast. Some phones will not read this code.</p>
+        <div class="row">
+          <button id="png">Download PNG</button>
+          <button id="svg" class="secondary">Download SVG</button>
+          <button id="copy" class="secondary">Copy text</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="scan" class="panel" hidden>
+      <div class="col">
+        <div class="row">
+          <button id="cam-start">Start camera</button>
+          <button id="cam-stop" class="secondary" hidden>Stop</button>
+          <label class="button secondary">Scan an image <input type="file" id="scan-file" accept="image/*" hidden></label>
+        </div>
+        <video id="video" playsinline muted hidden></video>
+        <p id="scan-status" class="muted">Point the camera at a QR code or pick a screenshot.</p>
+      </div>
+      <div class="col">
+        <div id="result" class="card" hidden></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>Nothing you type or scan leaves this page. <a href="https://github.com/mirmueezakhtar/qr-toolkit-web">Source</a></footer>
+
+  <script src="vendor/qrcode.js"></script>
+  <script src="vendor/jsQR.js"></script>
+  <script src="payload.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
