@@ -4,7 +4,7 @@
 
 Make and scan QR codes in the browser. Links, plain text, WiFi logins, contact cards, email, SMS and phone numbers. It works offline and nothing you type or scan is uploaded.
 
-Most "free QR generator" sites I tried either put the link behind their own redirect (so the code stops working when they want), add tracking, or ask for an account to download an SVG. I wanted a plain one.
+Many "free QR generator" sites put the link behind their own redirect (so the code stops working when they want), add tracking, or ask for an account to download an SVG. This is a plain one.
 
 ## Make
 
@@ -18,12 +18,23 @@ Most "free QR generator" sites I tried either put the link behind their own redi
 
 The code contains your data directly. There is no redirect link in between, so it works forever.
 
+## Many at once
+
+For tables in a restaurant, labels or a class list. One code per line, with a name in front:
+
+```
+Table 1, https://example.com/menu?table=1
+Table 2, https://example.com/menu?table=2
+```
+
+Two columns copied from Excel and CSV files work too. Then download all codes as PNG files in a ZIP, or print them with their names, four in a row. Up to 500 codes at a time. A text that has a comma itself needs a name in front, otherwise the part before the comma becomes the name.
+
 ## Scan
 
 - Live camera scanning. Uses the browser's built-in `BarcodeDetector` when it exists (Chrome on Android, Edge) and falls back to jsQR everywhere else
 - Scan from an image or screenshot
 - Reads the content and shows it in a useful way: WiFi name and password, contact fields, email parts, SMS number and text
-- For links it shows a warning when something looks off: raw IP address, punycode look-alike domain, URL shorteners, plain http
+- For links it shows a warning when something looks off: raw IP address, a false address before an `@`, punycode look-alike domain, URL shorteners, plain http
 
 ## Use it
 
@@ -57,6 +68,7 @@ Text is encoded as UTF-8, so Urdu and other scripts work.
 
 ```
 index.html, style.css, app.js   UI
+zip.js                          writes the ZIP file, about 50 lines (tested)
 payload.js                      builds and parses the formats above (no DOM, tested in Node)
 vendor/qrcode.js                QR encoder (qrcode-generator, MIT)
 vendor/jsQR.js                  QR decoder (jsQR, Apache-2.0)
@@ -74,7 +86,6 @@ Besides the payload builders and parsers, one test encodes a WiFi code with Urdu
 
 ## Limitations
 
-- Batch generation (many codes from a CSV) is not there yet
 - The link warnings are simple checks, not a full phishing detector
 - Very dense codes from photos at an angle may need a few tries
 
