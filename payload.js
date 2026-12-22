@@ -66,6 +66,36 @@
     return out;
   }
 
+  // "100% sure" is not valid percent encoding and would throw
+  function decode(s) {
+    try { return decodeURIComponent(s); } catch (e) { return s; }
+  }
+
+  // Lines for many codes: "content" or "name,content". The first comma counts, and only when the
+  // part before it does not look like a link. Tabs come from Excel. Names become file names.
+  function parseBatch(text, limit) {
+    var used = {}, items = [];
+    String(text || "").split(/\r?\n/).forEach(function (line) {
+      line = line.trim();
+      if (!line || items.length >= (limit || 500)) return;
+      var tab = line.indexOf("\t"), i = tab >= 0 ? tab : line.indexOf(",");
+      var name = "", content = line;
+      if (i > 0 && (tab >= 0 || !/^[a-z][a-z0-9+.-]*:/i.test(line.slice(0, i)))) {
+        name = line.slice(0, i).trim().replace(/^"|"$/g, "");
+        content = line.slice(i + 1).trim().replace(/^"([\s\S]*)"$/, "$1").replace(/""/g, '"');
+      }
+      if (!content) return;
+      // names of domains get https:// like in the form
+      if (/^[\w-]+(\.[\w-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(content)) content = "https://" + content;
+      var file = (name || String(items.length + 1).padStart(3, "0")).replace(/[\\/:*?"<>|\x00-\x1f]/g, "-").replace(/^\.+/, "").slice(0, 80) || "code";
+      var unique = file;
+      for (var n = 2; used[unique.toLowerCase()]; n++) unique = file + "-" + n;
+      used[unique.toLowerCase()] = true;
+      items.push({ name: name, content: content, file: unique });
+    });
+    return items;
+  }
+
   // Turn scanned text into {type, fields, text} so the UI can show something useful.
   function parse(text) {
     var t = String(text || "");
@@ -92,9 +122,9 @@
       var rest = t.slice(7), qi = rest.indexOf("?"), params = {};
       if (qi >= 0) rest.slice(qi + 1).split("&").forEach(function (kv) {
         var p = kv.split("=");
-        params[p[0].toLowerCase()] = decodeURIComponent((p[1] || "").replace(/\+/g, " "));
+        params[p[0].toLowerCase()] = decode(p.slice(1).join("="));
       });
-      return { type: "email", text: t, fields: { to: qi >= 0 ? rest.slice(0, qi) : rest, subject: params.subject || "", body: params.body || "" } };
+      return { type: "email", text: t, fields: { to: decode(qi >= 0 ? rest.slice(0, qi) : rest), subject: params.subject || "", body: params.body || "" } };
     }
     if (/^(SMSTO|SMS):/i.test(t)) {
       var parts = t.replace(/^sms(to)?:/i, "").split(":");
@@ -110,11 +140,12 @@
     var host;
     try { host = new URL(u).hostname; } catch (e) { return "This link is not a valid URL."; }
     if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) return "The link points to a raw IP address instead of a domain.";
+    if (/@/.test(u.split("/")[2] || "")) return "The part before the @ is not the address. The link opens " + host + ".";
     if (host.indexOf("xn--") >= 0) return "The domain uses look-alike (punycode) characters.";
     if (/^(bit\.ly|tinyurl\.com|t\.co|goo\.gl|is\.gd|cutt\.ly|rb\.gy)$/i.test(host)) return "This is a short link. The real destination is hidden.";
     if (/^http:/i.test(u)) return "The link is not encrypted (http).";
     return "";
   }
 
-  return { build: build, parse: parse, urlWarning: urlWarning };
+  return { build: build, parse: parse, parseBatch: parseBatch, urlWarning: urlWarning };
 });
