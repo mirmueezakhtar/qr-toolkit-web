@@ -36,3 +36,14 @@ video { width: 100%; border-radius: 8px; margin-top: 12px; background: #000; }
 .card pre { white-space: pre-wrap; word-break: break-all; background: var(--bg); padding: 10px; border-radius: 8px; }
 footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 24px; }
 footer a { color: inherit; }
+
+#sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-top: 16px; }
+#sheet figure { margin: 0; text-align: center; background: #fff; color: #111; border: 1px solid #d5dae2; border-radius: 8px; padding: 8px; }
+#sheet canvas { width: 100%; height: auto; image-rendering: pixelated; }
+#sheet figcaption { font-size: .85rem; overflow-wrap: anywhere; }
+button:disabled { opacity: .5; cursor: default; }
+@media print {
+  header, footer, .no-print { display: none !important; }
+  body { background: #fff; } main { padding: 0; max-width: none; }
+  #sheet { grid-template-columns: repeat(4, 1fr); margin: 0; } #sheet figure { break-inside: avoid; }
+}

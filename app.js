@@ -34,6 +34,9 @@
     var cur = currentFields();
     var text;
     try { text = Payload.build(cur.type, cur.fields); } catch (e) { text = ""; }
+    // "tel:" or a WiFi without a name is no use
+    var main = { wifi: cur.fields.ssid, vcard: (cur.fields.first || "") + (cur.fields.last || ""), email: cur.fields.to, sms: cur.fields.phone, phone: cur.fields.phone };
+    if (cur.type in main && !String(main[cur.type] || "").trim()) text = "";
     lastText = text;
     var canvas = $("canvas"), ctx = canvas.getContext("2d");
     var size = Number($("size").value);
@@ -69,11 +72,21 @@
       var box = size * 0.22, x = (size - box) / 2;
       ctx.fillStyle = bg;
       ctx.fillRect(x - cell, x - cell, box + 2 * cell, box + 2 * cell);
-      ctx.drawImage(logoImg, x, x, box, box);
+      drawLogo(ctx, x, box);
     }
     $("info").textContent = "Version " + ((n - 17) / 4) + " (" + n + "x" + n + "), error correction " + ec + ", " + new TextEncoder().encode(text).length + " bytes";
     var l1 = lum(fg), l2 = lum(bg);
     $("contrast-warn").hidden = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) >= 3 && l1 < l2;
+  }
+
+  // Draws a code on a canvas of about this size, with the same number of pixels for every module
+  function drawPlain(canvas, qr, size, fg, bg) {
+    var n = qr.getModuleCount() + 8, cell = Math.max(1, Math.round(size / n)), ctx = canvas.getContext("2d");
+    canvas.width = canvas.height = n * cell;
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.width);
+    ctx.fillStyle = fg;
+    for (var r = 0; r < n - 8; r++) for (var c = 0; c < n - 8; c++) if (qr.isDark(r, c)) ctx.fillRect((c + 4) * cell, (r + 4) * cell, cell, cell);
   }
 
   function svgString() {
@@ -83,7 +96,21 @@
       if (qr.isDark(r, c)) path += "M" + (c + q) + " " + (r + q) + "h1v1h-1z";
     }
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + total + " " + total + '" shape-rendering="crispEdges">' +
-      '<rect width="100%" height="100%" fill="' + $("bg").value + '"/><path d="' + path + '" fill="' + $("fg").value + '"/></svg>';
+      '<rect width="100%" height="100%" fill="' + $("bg").value + '"/><path d="' + path + '" fill="' + $("fg").value + '"/>' + logoSvg(total) + "</svg>";
+  }
+
+  function logoSvg(total) {
+    if (!logoImg) return "";
+    var c = document.createElement("canvas"), box = total * 0.22, x = (total - box) / 2;
+    c.width = c.height = 256;
+    drawLogo(c.getContext("2d"), 0, 256);
+    return '<rect x="' + (x - 1) + '" y="' + (x - 1) + '" width="' + (box + 2) + '" height="' + (box + 2) + '" fill="' + $("bg").value + '"/>' +
+      '<image x="' + x + '" y="' + x + '" width="' + box + '" height="' + box + '" href="' + c.toDataURL("image/png") + '"/>';
+  }
+  // into a square, without changing the shape of the logo
+  function drawLogo(ctx, at, box) {
+    var s = Math.min(box / logoImg.width, box / logoImg.height), w = logoImg.width * s, h = logoImg.height * s;
+    ctx.drawImage(logoImg, at + (box - w) / 2, at + (box - h) / 2, w, h);
   }
 
   function download(name, href) {
@@ -99,6 +126,7 @@
     var file = e.target.files[0];
     if (!file) return;
     var img = new Image();
+    img.onerror = function () { alert("This file is not an image the browser can read."); };
     img.onload = function () { logoImg = img; $("logo-clear").hidden = false; render(); };
     img.src = URL.createObjectURL(file);
   });
@@ -106,7 +134,6 @@
   $("png").addEventListener("click", function () { if (lastQr) download("qr-code.png", $("canvas").toDataURL("image/png")); });
   $("svg").addEventListener("click", function () {
     if (!lastQr) return;
-    if (logoImg) alert("The SVG has no logo; use PNG if you need the logo.");
     var url = URL.createObjectURL(new Blob([svgString()], { type: "image/svg+xml" }));
     download("qr-code.svg", url);
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
@@ -114,6 +141,47 @@
   $("copy").addEventListener("click", function () {
     if (lastText && navigator.clipboard) navigator.clipboard.writeText(lastText);
   });
+
+  // ---------- many ----------
+  var batch = [];
+  function makeBatch() {
+    batch = [];
+    var failed = [], sheet = $("sheet"), ec = $("ec").value;
+    sheet.replaceChildren();
+    Payload.parseBatch($("batch-text").value).forEach(function (item) {
+      var qr = qrcode(0, ec);
+      try { qr.addData(item.content); qr.make(); } catch (e) { return failed.push(item.name || item.content.slice(0, 30)); }
+      var fig = document.createElement("figure"), cap = document.createElement("figcaption");
+      item.canvas = document.createElement("canvas");
+      drawPlain(item.canvas, qr, 512, $("fg").value, $("bg").value);
+      cap.textContent = item.name || item.content;
+      fig.append(item.canvas, cap);
+      sheet.append(fig);
+      batch.push(item);
+    });
+    $("batch-info").textContent = batch.length + " code" + (batch.length === 1 ? "" : "s") + (failed.length ? ". Too long for a code: " + failed.join(", ") : "");
+    $("batch-zip").disabled = $("batch-print").disabled = !batch.length;
+  }
+  var wait;
+  $("batch-text").addEventListener("input", function () { clearTimeout(wait); wait = setTimeout(makeBatch, 300); });
+  $("batch-file").addEventListener("change", function (e) {
+    var file = e.target.files[0];
+    if (file) file.text().then(function (t) { $("batch-text").value = t.replace(/^\uFEFF/, ""); makeBatch(); });
+    e.target.value = "";
+  });
+  $("batch-zip").addEventListener("click", async function () {
+    this.disabled = true;
+    var files = [];
+    for (var i = 0; i < batch.length; i++) {
+      var blob = await new Promise(function (ok) { batch[i].canvas.toBlob(ok, "image/png"); });
+      files.push({ name: batch[i].file + ".png", data: new Uint8Array(await blob.arrayBuffer()) });
+    }
+    var url = URL.createObjectURL(new Blob([Zip.zip(files)], { type: "application/zip" }));
+    download("qr-codes.zip", url);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+    this.disabled = false;
+  });
+  $("batch-print").addEventListener("click", function () { print(); });
 
   // ---------- scan ----------
   var stream = null, detector = null, scanning = false;
@@ -228,9 +296,10 @@
       var scale = Math.min(1, 1600 / Math.max(img.width, img.height));
       var text = decodeFrom(img, Math.round(img.width * scale), Math.round(img.height * scale));
       if (text) { $("scan-status").textContent = "Found a code in " + file.name + "."; showResult(text); }
-      else { $("scan-status").textContent = "No QR code found in that image. Try a sharper or closer picture."; }
+      else { $("result").hidden = true; $("scan-status").textContent = "No QR code found in that image. Try a sharper or closer picture."; }
       URL.revokeObjectURL(img.src);
     };
+    img.onerror = function () { $("scan-status").textContent = "This file is not an image the browser can read."; };
     img.src = URL.createObjectURL(file);
     e.target.value = "";
   });
@@ -240,7 +309,9 @@
     t.addEventListener("click", function () {
       document.querySelectorAll(".tab").forEach(function (x) { x.classList.toggle("active", x === t); });
       $("make").hidden = t.dataset.tab !== "make";
+      $("many").hidden = t.dataset.tab !== "many";
       $("scan").hidden = t.dataset.tab !== "scan";
+      if (t.dataset.tab === "many") makeBatch();   // colors can have changed
       if (t.dataset.tab !== "scan") stopCamera();
     });
   });

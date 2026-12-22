@@ -1,5 +1,5 @@
-var CACHE = "qr-toolkit-v1";
-var FILES = ["./", "index.html", "style.css", "payload.js", "app.js", "vendor/qrcode.js", "vendor/jsQR.js", "manifest.json", "icon.svg"];
+var CACHE = "qr-toolkit-v2";
+var FILES = ["./", "index.html", "style.css", "payload.js", "zip.js", "app.js", "vendor/qrcode.js", "vendor/jsQR.js", "manifest.json", "icon.svg"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }));

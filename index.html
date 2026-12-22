@@ -15,6 +15,7 @@
     <h1>QR Toolkit</h1>
     <div class="tabs" role="tablist">
       <button class="tab active" data-tab="make">Make</button>
+      <button class="tab" data-tab="many">Many</button>
       <button class="tab" data-tab="scan">Scan</button>
     </div>
   </header>
@@ -95,6 +96,21 @@
       </div>
     </section>
 
+    <section id="many" hidden>
+      <div class="card col no-print">
+        <label>One code per line, with a name in front if you like. You can also paste two columns from Excel.
+          <textarea id="batch-text" rows="6" placeholder="Table 1, https://example.com/menu?table=1&#10;Table 2, https://example.com/menu?table=2"></textarea></label>
+        <div class="row">
+          <button id="batch-zip" disabled>Download all (ZIP)</button>
+          <button id="batch-print" class="secondary" disabled>Print</button>
+          <label class="button secondary">Open a CSV <input type="file" id="batch-file" accept=".csv,.txt,text/csv,text/plain" hidden></label>
+          <span id="batch-info" class="muted" role="status"></span>
+        </div>
+        <p class="muted">Colors and error correction are taken from the Make tab.</p>
+      </div>
+      <div id="sheet"></div>
+    </section>
+
     <section id="scan" class="panel" hidden>
       <div class="col">
         <div class="row">
@@ -115,6 +131,7 @@
 
   <script src="vendor/qrcode.js"></script>
   <script src="vendor/jsQR.js"></script>
+  <script src="zip.js"></script>
   <script src="payload.js"></script>
   <script src="app.js"></script>
 </body>
