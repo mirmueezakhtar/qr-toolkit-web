@@ -71,3 +71,29 @@ test("encoder and decoder agree (utf-8)", () => {
   assert.ok(out, "decoder found the code");
   assert.strictEqual(out.data, text);
 });
+
+test("a percent sign in a mail link is no reason to stop", () => {
+  const p = P.parse("mailto:a@b.com?subject=100% sure&body=a%20b=c+d");
+  assert.deepStrictEqual(p.fields, { to: "a@b.com", subject: "100% sure", body: "a b=c+d" });
+});
+
+test("link with a name in front of the real address", () => {
+  assert.match(P.urlWarning("https://bank.com@evil.example/x"), /opens evil\.example/);
+  assert.strictEqual(P.urlWarning("https://example.com/@user"), "");
+});
+
+test("many codes: names, links with commas, Excel columns", () => {
+  const items = P.parseBatch('Table 1, https://x.com/a?b=1,2\nhttps://x.com/c,d\n\nTable 1,example.org/menu\r\n"A/B"\t"say ""hi"""\nplain text\n', 10);
+  assert.deepStrictEqual(items.map((i) => [i.file, i.content]), [
+    ["Table 1", "https://x.com/a?b=1,2"], ["002", "https://x.com/c,d"], ["Table 1-2", "https://example.org/menu"], ["A-B", 'say "hi"'], ["005", "plain text"]]);
+  assert.strictEqual(P.parseBatch("a\nb\nc", 2).length, 2);
+  assert.strictEqual(P.parseBatch("../../x,y")[0].file.includes("/"), false);
+});
+
+test("zip", () => {
+  const { zip, crc32 } = require("../zip.js");
+  assert.strictEqual(crc32(new TextEncoder().encode("123456789")), 0xcbf43926);
+  const z = zip([{ name: "a.txt", data: new Uint8Array([1, 2, 3]) }, { name: "نام.png", data: new Uint8Array(0) }], new Date(2026, 11, 23));
+  assert.deepStrictEqual([...z.slice(0, 4)], [0x50, 0x4b, 3, 4]);
+  assert.strictEqual(z.length, 30 + 5 + 3 + 30 + 10 + 46 + 5 + 46 + 10 + 22);
+});
